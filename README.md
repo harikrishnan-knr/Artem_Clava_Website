@@ -1,60 +1,258 @@
-# Artem Clava (React + Flask)
+# Artem Clava
 
-## Run locally
+A full-stack website for Artem Clava, showcasing bespoke wall murals, custom paintings, 3D relief artwork, GRC sculptures, facade art, and interior installations. The React frontend presents the studio's work and a contact/mural booking form; the Flask API validates submissions, saves enquiries, and optionally sends SMTP notifications.
 
-Backend: `cd backend && python -m venv venv && source venv/bin/activate && pip install -r requirements.txt && python app.py`
+## Features
 
-Frontend: `cd frontend && npm install && npm run dev` (http://localhost:5173; `/api` is proxied to Flask)
+- Responsive React portfolio with artwork gallery, services, process, and studio information
+- General enquiry form with name, email, phone, service, and project message
+- Dedicated wall-mural request flow with wall dimensions, project area, and preferred consultation date
+- Server-side validation for enquiry and mural fields
+- JSON enquiry storage with Docker named-volume persistence
+- Optional SMTP email notifications
+- Production Nginx/Flask deployment with Docker Compose
 
-Enquiries and mural booking requests are saved to `backend/enquiries.json`. A phone number is required for every enquiry. Mural requests include wall dimensions, project area, and a preferred consultation date; dates remain pending until the studio confirms availability.
+## Technology stack
 
-## Run with Docker Compose
+- **Frontend:** React 18, Vite 5
+- **Frontend server:** Nginx
+- **Backend:** Python 3.12, Flask 3, Flask-CORS
+- **Production API server:** Gunicorn
+- **Deployment:** Docker Compose
+- **Email:** SMTP with optional Docker Mailserver
 
-Docker Compose builds a production frontend image (React served by Nginx) and a Flask API image. Nginx proxies `/api` requests to the `api` service; the API is not published directly to the host. Enquiry data is kept in the named `enquiries` volume.
+## Project structure
+
+```text
+.
+├── backend/
+│   ├── app.py              # Flask routes and enquiry validation
+│   ├── mailer.py           # SMTP notification delivery
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
+│   ├── public/artwork/     # Local portfolio images
+│   ├── src/App.jsx         # Portfolio content and enquiry form
+│   ├── src/styles.css
+│   ├── nginx.conf          # Static hosting and /api reverse proxy
+│   ├── package.json
+│   └── Dockerfile
+├── compose.yaml
+├── .env.example
+└── setup.sh
+```
+
+## Quick start with Docker
+
+Docker and Docker Compose are the recommended deployment method.
 
 ```sh
 cp .env.example .env
 docker compose up --build -d
 ```
 
-Open `http://localhost:8080` (or the port set by `WEB_PORT` in `.env`). Check service status and logs with `docker compose ps` and `docker compose logs -f frontend api`. Stop the services with `docker compose down`; this keeps saved enquiries in the volume. `docker compose down -v` also deletes that data.
+Open:
 
-The Docker Mailserver is an optional `mail` profile. The website and API run without SMTP credentials; in that state, enquiries are still saved but email notification is reported as not configured. Configure the mail domain and SMTP variables below before enabling the profile:
+- Website: `http://localhost:8080`
+- Health/API check: `http://localhost:8080/api/site`
+
+The default web port is set by `WEB_PORT` in `.env`. The API is not published directly; Nginx proxies `/api/` requests to the `api` container.
+
+Useful commands:
+
+```sh
+docker compose ps
+docker compose logs -f frontend api
+docker compose restart api
+docker compose down
+```
+
+### Persistent enquiry data
+
+Compose stores submitted enquiries in the named `enquiries` volume at `/data/enquiries.json` in the API container.
+
+- `docker compose down` stops the services and preserves the volume.
+- `docker compose down -v` removes the named volume and permanently deletes saved enquiries.
+
+For a local non-Docker run, the API defaults to `backend/enquiries.json`.
+
+## Local development
+
+### Backend
+
+Use Python 3.12 or a compatible Python 3 version.
+
+```sh
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+The API runs at `http://localhost:5000`.
+
+### Frontend
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite runs at `http://localhost:5173`. During local development, configure Vite or run through the Docker Compose Nginx proxy. The frontend expects API requests at `/api/*`.
+
+### Frontend build
+
+```sh
+cd frontend
+npm run build
+```
+
+The production files are written to `frontend/dist/`.
+
+## Configuration
+
+Copy `.env.example` to `.env` and configure only the values you need.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `WEB_PORT` | `8080` | Host port for the Nginx frontend |
+| `SMTP_HOST` | empty | SMTP server hostname; an empty value disables email notifications |
+| `SMTP_PORT` | `465` | SMTP server port |
+| `SMTP_USE_SSL` | `true` | Use implicit TLS/SMTP SSL |
+| `SMTP_USE_TLS` | `false` | Use STARTTLS instead of implicit SSL |
+| `SMTP_USERNAME` | empty | SMTP login username |
+| `SMTP_PASSWORD` | empty | SMTP login password |
+| `SMTP_FROM` | empty | Sender address |
+| `ENQUIRY_RECIPIENT` | empty | Recipient for general enquiries |
+| `MURAL_BOOKING_RECIPIENT` | empty | Recipient for mural requests; falls back to `ENQUIRY_RECIPIENT` |
+| `MAIL_HOSTNAME` | `mail.example.com` | Hostname used by the optional Docker Mailserver |
+
+Keep `.env` private and do not commit credentials. A submitted enquiry is still saved if SMTP is not configured or email delivery fails.
+
+## API
+
+### `GET /api/site`
+
+Returns the site name, tagline, about text, statistics, and service list.
+
+### `POST /api/enquiries`
+
+Creates a general enquiry or a mural booking request.
+
+Required fields:
+
+- `name`
+- `email`
+- `phone`
+- `message`
+
+Wall-mural submissions must additionally provide:
+
+- `service` set to `Wall murals`
+- `wallWidth` between 0.1 and 1000 feet
+- `wallHeight` between 0.1 and 1000 feet
+- `projectLocation`
+- `preferredDate` set to today or a future date
+
+Example mural request:
+
+```json
+{
+  "name": "Alex",
+  "email": "alex@example.com",
+  "phone": "+91 98765 43210",
+  "service": "Wall murals",
+  "wallWidth": "12",
+  "wallHeight": "8",
+  "projectLocation": "Chennai",
+  "preferredDate": "2027-01-20",
+  "message": "A botanical mural for our living room."
+}
+```
+
+The API returns `201` with `email_status` set to `sent`, `not_configured`, or `failed`.
+
+## Optional SMTP email delivery
+
+Set all required SMTP variables in `.env`, for example:
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_USE_SSL=true
+SMTP_USE_TLS=false
+SMTP_USERNAME=notifications@example.com
+SMTP_PASSWORD=replace-with-a-secret
+SMTP_FROM=notifications@example.com
+ENQUIRY_RECIPIENT=studio@example.com
+MURAL_BOOKING_RECIPIENT=studio@example.com
+```
+
+Do not enable both `SMTP_USE_SSL=true` and `SMTP_USE_TLS=true`. The defaults use implicit TLS on port 465.
+
+### Docker Mailserver profile
+
+The Compose file includes an optional Docker Mailserver profile. It requires a real mail hostname, valid certificates, DNS records, and appropriate firewall/network configuration.
 
 ```sh
 docker compose --profile mail up --build -d
 ```
 
-## Production SMTP notifications
+Before enabling it:
 
-The Flask app sends notification messages through Docker Mailserver when the `mail` profile is enabled. The mail container accepts authenticated, TLS-encrypted SMTP submission on port 465 over the internal Compose network only; it is not configured as an open relay or as a public inbound mailbox server. It sends mail directly to recipient mail servers, so the deployment host must allow outbound TCP port 25. If the host blocks port 25, configure a reputable authenticated outbound relay in Docker Mailserver.
+1. Set `MAIL_HOSTNAME` to a resolvable public mail hostname.
+2. Add SPF, DKIM, DMARC, and reverse DNS records for production delivery.
+3. Provide TLS certificates for the mail hostname under `/etc/letsencrypt`.
+4. Set the SMTP variables above.
+5. Create an authenticated mailbox:
 
-### Configure the mail domain
+```sh
+docker compose exec mailserver setup email add notifications@example.com
+```
 
-1. Choose a real mail hostname, such as `mail.example.com`, and set `MAIL_HOSTNAME` in a local `.env` copied from `.env.example`. The hostname must resolve to the public IP of the Docker host.
-2. Set up DNS for the sending domain: publish an SPF record authorizing the server IP, a DKIM record (generated below), and a DMARC policy. Configure a matching reverse DNS/PTR record for the server IP where possible. These records and a reputable/static public IP are important for delivery; a running SMTP container alone does not ensure inbox placement.
-3. Obtain a trusted TLS certificate for the mail hostname. With Certbot on the host, for example: `sudo certbot certonly --standalone -d mail.example.com`. The standalone HTTP challenge needs inbound port 80 to be reachable and free while issuing/renewing; use a DNS challenge if that is not possible. Docker Mailserver reads certificates from `/etc/letsencrypt`.
-4. Copy `.env.example` to `.env` and set `MAIL_HOSTNAME`, `SMTP_HOST` (the same mail hostname), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `ENQUIRY_RECIPIENT`, and optionally `MURAL_BOOKING_RECIPIENT`. Use a unique, strong mail account password, keep `.env` private, and never commit it.
-5. Start the application and mail service with `docker compose --profile mail up --build -d`. The Compose network maps `SMTP_HOST` to the mail container; port 465 is not published to the host.
-6. Create the authenticated sender account, entering the password configured above when prompted: `docker compose exec mailserver setup email add notifications@example.com`. Do this shortly after first startup; Docker Mailserver restarts if no account is provisioned during its initial startup window. Use the same address for `SMTP_USERNAME` and `SMTP_FROM`; sender spoof protection is enabled.
-7. Generate DKIM keys with `docker compose exec mailserver setup config dkim`. Publish the contents of `docker-data/dms/config/opendkim/keys/<domain>/mail.txt` as the `mail._domainkey` TXT record for the sending domain, then recreate the service with `docker compose --profile mail up --force-recreate -d`.
-8. The API uses implicit TLS on port `465` (`SMTP_USE_SSL=true`, `SMTP_USE_TLS=false`). Keep credentials in `.env` for Compose or in the deployment's secret/environment-variable manager; never commit them.
+Generate DKIM keys and publish the domain TXT record:
 
-The app sends mural requests with the subject “New Wall mural Booking request - Artem Clava” and includes the wall size, location, consultation date, and client reply address. Without `SMTP_HOST`, requests are still stored but notifications are marked as not configured. If delivery fails, the request remains saved and the API reports the notification failure.
+```sh
+docker compose exec mailserver setup config dkim
+docker compose logs -f mailserver
+```
 
-The mail service does not publish SMTP ports to the host and does not accept public inbound mail. Ensure outbound TCP 25 is allowed. Check its logs with `docker compose logs -f mailserver`.
+The mail service publishes port 465 and should be protected by firewall rules and strong credentials in production.
 
-**Credential hygiene:** SMTP credentials were previously embedded in backend source. Those defaults have been removed. Revoke/rotate the affected credential before deployment, even if it is no longer in the current source.
+## Customising the website
 
-Edit copy and services in `backend/app.py`. Featured project details are configured in the `PROJECTS` array in `frontend/src/App.jsx`, and local artwork photos are stored in `frontend/public/artwork/`. Confirm each Pinterest image is owned or licensed for commercial use before launch.
+- Update site copy and services in `backend/app.py`.
+- Update featured project cards in `frontend/src/App.jsx`.
+- Add or replace portfolio images in `frontend/public/artwork/`.
+- Update visual styles in `frontend/src/styles.css`.
+- Confirm image ownership or licensing before deployment.
 
+## Troubleshooting
 
-cd /home/hari/ArtemClava/website/Artem_Clava
-docker compose up --build -d
+### Frontend loads but API requests fail
+
+```sh
 docker compose ps
-docker compose logs -f
-docker compose --profile mail up --build -d
+docker compose logs -f api frontend
+docker compose restart api
+```
 
-#docker compose up -d --force-recreate api
+Confirm the `api` health check passes and that Nginx is proxying `/api/` to `api:5000`.
 
-docker compose down
+### Enquiry notification is not configured
+
+Set `SMTP_HOST`, `SMTP_FROM`, and at least `ENQUIRY_RECIPIENT`. `MURAL_BOOKING_RECIPIENT` is optional and overrides `ENQUIRY_RECIPIENT` for mural requests.
+
+### Enquiry notification fails
+
+Check `SMTP_HOST`, `SMTP_PORT`, TLS settings, credentials, sender permissions, and recipient addresses. The API logs SMTP delivery failures while retaining the saved enquiry.
+
+### Reset all Docker state
+
+To stop the app and delete persisted enquiry data:
+
+```sh
+docker compose down -v
+```
