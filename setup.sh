@@ -68,6 +68,7 @@ sudo cp -a /etc/letsencrypt/. backup/letsencrypt/
 sudo tar -czvf backup.tar.gz ./backup/
 sudo chown "$(id -u):$(id -g)" backup.tar.gz
 chmod 600 backup.tar.gz
+rm -rf backup
 echo "Backup Completed Successfully..."
 
 elif [ "$1" == "stop" ]; then
