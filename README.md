@@ -67,6 +67,46 @@ docker compose restart api
 docker compose down
 ```
 
+## Setup automation script
+
+The repository includes `setup.sh` for common environment setup and Docker operations. Make the script executable once, then use the command you need:
+
+```sh
+chmod +x setup.sh
+./setup.sh help
+```
+
+| Command | Purpose |
+| --- | --- |
+| `./setup.sh env` | Create a `.env` file and interactively collect a Gmail address and app password |
+| `./setup.sh start` | Build and start the Docker Compose services |
+| `./setup.sh status` | Show service status and print the localhost and local-network URLs |
+| `./setup.sh logs` | Display frontend and API service logs |
+| `./setup.sh backup` | Back up Docker Mailserver data and Let's Encrypt certificates |
+| `./setup.sh stop` | Stop the Docker Compose services |
+| `./setup.sh help` | Print the automation script command help |
+
+Typical first-time setup:
+
+```sh
+chmod +x setup.sh
+./setup.sh env
+./setup.sh start
+./setup.sh status
+```
+
+The `env` command configures the SMTP settings for Gmail using a Gmail app password, rather than a regular account password. Keep the generated `.env` private and do not commit it.
+
+Example direct commands are also available:
+
+```sh
+docker compose up --build -d
+docker compose ps
+docker compose logs -f frontend api
+docker compose --profile mail up --build -d
+docker compose down
+```
+
 ### Persistent enquiry data
 
 Compose stores submitted enquiries in the named `enquiries` volume at `/data/enquiries.json` in the API container.
