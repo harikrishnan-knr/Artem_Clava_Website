@@ -5,3 +5,5 @@ backend/venv/
 backend/enquiries.json
 frontend/node_modules/
 frontend/dist/
+backup
+backup.tar.gz

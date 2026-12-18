@@ -54,12 +54,21 @@ docker compose logs -f frontend api
 
 elif [ "$1" == "backup" ]; then
 
-sudo mkdir ~/backup
-sudo cp -r /var/mail/ ~/backup/mail/ 
-sudo cp -r /var/mail-state/ ~/backup/mail-state/
-sudo cp -r /var/log/mail/ ~/backup/mail-logs/
-sudo cp -r /tmp/docker-mailserver/ ~/backup/docker-mailserver/
-sudo cp -r /etc/letsencrypt/ ~/backup/letsencrypt/
+set -e
+umask 077
+mkdir -p backup/mail-data backup/mail-state backup/mail-logs backup/config backup/letsencrypt
+chmod 700 backup
+
+cp -a docker-data/dms/mail-data/. backup/mail-data/
+cp -a docker-data/dms/mail-state/. backup/mail-state/
+cp -a docker-data/dms/mail-logs/. backup/mail-logs/
+cp -a docker-data/dms/config/. backup/config/
+sudo cp -a /etc/letsencrypt/. backup/letsencrypt/
+
+sudo tar -czvf backup.tar.gz ./backup/
+sudo chown "$(id -u):$(id -g)" backup.tar.gz
+chmod 600 backup.tar.gz
+echo "Backup Completed Successfully..."
 
 elif [ "$1" == "stop" ]; then
 
