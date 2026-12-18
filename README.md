@@ -47,3 +47,16 @@ The mail service does not publish SMTP ports to the host and does not accept pub
 **Credential hygiene:** SMTP credentials were previously embedded in backend source. Those defaults have been removed. Revoke/rotate the affected credential before deployment, even if it is no longer in the current source.
 
 Edit copy and services in `backend/app.py`. Featured project details are configured in the `PROJECTS` array in `frontend/src/App.jsx`, and local artwork photos are stored in `frontend/public/artwork/`. Confirm each Pinterest image is owned or licensed for commercial use before launch.
+
+
+cd /home/hari/ArtemClava/website/Artem_Clava
+docker compose up --build -d
+
+docker compose ps
+docker compose logs -f
+
+
+cd /home/hari/ArtemClava/website/Artem_Clava
+docker compose up --build -d
+
+docker compose up -d --force-recreate api
