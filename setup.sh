@@ -17,30 +17,39 @@ SMTP_FROM=
 ENQUIRY_RECIPIENT=
 MURAL_BOOKING_RECIPIENT="
 
-echo "MAIL_HOSTNAME=$HOST" >> .env 
+echo "Enter your Gmail ID (e.g. example@gmail.com):"
+read MAIL_ID
+
+echo "Enter your Gmail App Password (Note: Use an App Password, not your regular Gmail password):"
+read PASSWORD
+
+echo "MAIL_HOSTNAME=smtp.gmail.com" >> .env 
 echo "WEB_PORT=8080" >> .env
-echo "SMTP_HOST=$HOST" >> .env
+echo "SMTP_HOST=smtp.gmail.com" >> .env
 echo "SMTP_PORT=465" >> .env
 echo "SMTP_USE_SSL=true" >> .env
 echo "SMTP_USE_TLS=false" >> .env
-echo "SMTP_USERNAME=" >> .env
-echo "SMTP_PASSWORD=" >> .env
-echo "SMTP_FROM=" >> .env
-echo "ENQUIRY_RECIPIENT=" >> .env
+echo "SMTP_USERNAME=$MAIL_ID" >> .env
+echo "SMTP_PASSWORD=$PASSWORD" >> .env
+echo "SMTP_FROM=$MAIL_ID" >> .env
+echo "ENQUIRY_RECIPIENT=$MAIL_ID" >> .env
 echo "MURAL_BOOKING_RECIPIENT=" >> .env
 
 if [ "$1" == "start" ]; then
 
 docker compose up --build -d
-echo "URL: http://localhost:8080"
+echo "Localhost URL: http://localhost:8080"
+echo "Local IP URL: http://LOCAL-IP:8080"
 
 elif [ "$1" == "status" ]; then
 
 docker compose ps
-echo "URL: http://localhost:8080"
+echo "Localhost URL: http://localhost:8080"
+echo "Local IP URL: http://LOCAL-IP:8080"
 
 elif [ "$1" == "logs" ]; then
 
+docker compose ps
 docker compose logs -f frontend api
 
 elif [ "$1" == "backup" ]; then
@@ -60,22 +69,24 @@ elif [ "$1" == "help" ]; then
 # Help Menu
 echo "It is a custom made script to automate the web server..."
 echo "Help Menu"
-echo "[1] start  -> Start The Server" 
-echo "[2] stop   -> Stop The Server"
-echo "[3] status -> Status Of the Server"
-echo "[4] logs   -> View Server Logs"
-echo "[5] backup -> File Backup"
-echo "[6] help   -> Help Menu"
+echo "[1] env    -> Set Up Environment Variables"
+echo "[2] start  -> Start The Server" 
+echo "[3] stop   -> Stop The Server"
+echo "[4] status -> Status Of the Server"
+echo "[5] logs   -> View Server Logs"
+echo "[6] backup -> File Backup"
+echo "[7] help   -> Help Menu"
 
 else
 # Error message
 echo "Error..."
 echo "Argument Command Missing..."
 echo "Help Menu"
-echo "[1] start  -> Start The Server" 
-echo "[2] stop   -> Stop The Server"
-echo "[3] status -> Status Of the Server"
-echo "[4] logs   -> View Server Logs"
-echo "[5] backup -> File Backup"
-echo "[6] help   -> Help Menu"
+echo "[1] env    -> Set Up Environment Variables"
+echo "[2] start  -> Start The Server" 
+echo "[3] stop   -> Stop The Server"
+echo "[4] status -> Status Of the Server"
+echo "[5] logs   -> View Server Logs"
+echo "[6] backup -> File Backup"
+echo "[7] help   -> Help Menu"
 fi
