@@ -49,11 +49,12 @@ The mail service does not publish SMTP ports to the host and does not accept pub
 Edit copy and services in `backend/app.py`. Featured project details are configured in the `PROJECTS` array in `frontend/src/App.jsx`, and local artwork photos are stored in `frontend/public/artwork/`. Confirm each Pinterest image is owned or licensed for commercial use before launch.
 
 
-sudo mkdir -p /data/mailserver/{mail-data,mail-state,mail-logs,config}
-
 cd /home/hari/ArtemClava/website/Artem_Clava
 docker compose up --build -d
-docker compose up -d --force-recreate api
-
 docker compose ps
 docker compose logs -f
+docker compose --profile mail up --build -d
+
+#docker compose up -d --force-recreate api
+
+docker compose down
