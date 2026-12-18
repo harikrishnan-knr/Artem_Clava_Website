@@ -35,7 +35,7 @@ echo "SMTP_FROM=$MAIL_ID" >> .env
 echo "ENQUIRY_RECIPIENT=$MAIL_ID" >> .env
 echo "MURAL_BOOKING_RECIPIENT=" >> .env
 
-if [ "$1" == "start" ]; then
+elif [ "$1" == "start" ]; then
 
 docker compose up --build -d
 echo "Localhost URL: http://localhost:8080"
