@@ -63,11 +63,11 @@ services:
     ports:
       - "465:465"
     volumes:
-  - /data/mailserver/mail-data:/var/mail/
-  - /data/mailserver/mail-state:/var/mail-state/
-  - /data/mailserver/mail-logs:/var/log/mail/
-  - /data/mailserver/config:/tmp/docker-mailserver/
-  - /etc/letsencrypt:/etc/letsencrypt:ro
+	- ./docker-data/dms/mail-data:/var/mail/
+      	- ./docker-data/dms/mail-state:/var/mail-state/
+      	- ./docker-data/dms/mail-logs:/var/log/mail/
+      	- ./docker-data/dms/config:/tmp/docker-mailserver/
+      	- /etc/letsencrypt:/etc/letsencrypt:ro
     restart: unless-stopped
     networks:
       default:
