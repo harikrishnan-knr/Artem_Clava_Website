@@ -2,11 +2,12 @@ import json, math, os, re, time
 from datetime import date
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-from mailer import send_enquiry_email
+from mailer import send_enquiry_email, send_internship_email
 
 app = Flask(__name__)
 CORS(app)
 STORE = os.environ.get("ENQUIRIES_FILE", os.path.join(os.path.dirname(__file__), "enquiries.json"))
+INTERNSHIP_STORE = os.environ.get("INTERNSHIPS_FILE", os.path.join(os.path.dirname(__file__), "internships.json"))
 
 SITE = {
   "name": "Artem Clava",
@@ -82,6 +83,57 @@ def enquiry():
             ok=True,
             email_status="failed",
             email_message="Your enquiry was saved, but the studio email notification could not be sent.",
+        ), 201
+    return jsonify(ok=True, email_status=email_status), 201
+
+@app.post("/api/internships")
+def internship():
+    d = request.get_json(silent=True) or {}
+    name = str(d.get("name", "")).strip()
+    email = str(d.get("email", "")).strip()
+    phone = str(d.get("phone", "")).strip()
+    discipline = str(d.get("discipline", "")).strip()
+    portfolio = str(d.get("portfolio", "")).strip()
+    availability = str(d.get("availability", "")).strip()
+    message = str(d.get("message", "")).strip()
+
+    if not name or len(name) > 80:
+        return jsonify(error="Please enter your name (up to 80 characters)."), 400
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        return jsonify(error="Please enter a valid email address."), 400
+    if not phone or len(phone) > 20:
+        return jsonify(error="Please enter a phone number of up to 20 characters."), 400
+    if not discipline or len(discipline) > 80:
+        return jsonify(error="Please choose an area of interest."), 400
+    if len(portfolio) > 300:
+        return jsonify(error="The portfolio or resume link is too long."), 400
+    if not availability or len(availability) > 120:
+        return jsonify(error="Please enter your availability."), 400
+    if not message or len(message) > 1000:
+        return jsonify(error="Please tell us why you want to intern with Artem Clava."), 400
+
+    rows = json.load(open(INTERNSHIP_STORE)) if os.path.exists(INTERNSHIP_STORE) else []
+    record = dict(
+        name=name,
+        email=email,
+        phone=phone,
+        discipline=discipline,
+        portfolio=portfolio,
+        availability=availability,
+        message=message,
+        at=time.time(),
+    )
+    rows.append(record)
+    json.dump(rows, open(INTERNSHIP_STORE, "w"), indent=2)
+
+    try:
+        email_status = send_internship_email(record)
+    except (OSError, ValueError, RuntimeError) as error:
+        app.logger.exception("Failed to send internship notification email.")
+        return jsonify(
+            ok=True,
+            email_status="failed",
+            email_message="Your application was saved, but the studio email notification could not be sent.",
         ), 201
     return jsonify(ok=True, email_status=email_status), 201
 
