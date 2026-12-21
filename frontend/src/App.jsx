@@ -1,27 +1,5 @@
 import { useEffect, useState } from "react";
 
-const STUDIO_EMAIL = "artemclava0106@gmail.com";
-
-const SITE = {
-  name: "Artem Clava",
-  tagline: "Luxury wall murals and art for inspired living spaces.",
-  about: "Bespoke wall murals, custom paintings, 3D relief artwork and interior installations, made in Chennai for homes, studios and commercial spaces across India.",
-  stats: [
-    { value: "5+", label: "Years of experience" },
-    { value: "75+", label: "Mural projects" },
-    { value: "100+", label: "Artworks" },
-    { value: "60K+", label: "Sq. ft. covered" },
-  ],
-  services: [
-    { id: "murals", title: "Wall murals", text: "Hand-painted murals designed around your wall, light and furniture." },
-    { id: "paintings", title: "Custom paintings", text: "One-of-a-kind canvases made to your size, palette and story." },
-    { id: "relief", title: "3D relief artwork", text: "Sculpted, textured panels that change with the light through the day." },
-    { id: "grc", title: "GRC sculptures", text: "Durable glass-fibre reinforced concrete sculptures for interiors and exteriors." },
-    { id: "facade", title: "Facade art", text: "Large exterior artworks that give a building its identity." },
-    { id: "interiors", title: "Interior installations", text: "Art installations planned together with your interior design." },
-  ],
-};
-
 const PROJECTS = [
   {
     title: "Storybook Feature Wall",
@@ -70,43 +48,8 @@ const PROCESS = [
 
 const IMAGE = (filename) => `/artwork/${filename}`;
 
-function emailDraft(subject, fields) {
-  const body = Object.entries(fields)
-    .filter(([, value]) => value)
-    .map(([label, value]) => `${label}: ${value}`)
-    .join("\n");
-  const query = new URLSearchParams({ subject, body });
-  return `mailto:${STUDIO_EMAIL}?${query}`;
-}
-
 function Arrow({ diagonal = false }) {
   return <span aria-hidden="true">{diagonal ? "↗" : "→"}</span>;
-}
-
-function SocialIcon({ platform }) {
-  if (platform === "instagram") {
-    return (
-      <svg className="social-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <circle cx="12" cy="12" r="4" />
-        <circle className="social-icon-dot" cx="17.5" cy="6.5" r="1" />
-      </svg>
-    );
-  }
-  if (platform === "pinterest") {
-    return (
-      <svg className="social-icon pinterest-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <text x="12" y="18">P</text>
-      </svg>
-    );
-  }
-  return (
-    <svg className="social-icon linkedin-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M7.5 10v7M7.5 7.5v.1M11 17v-7h3.2v1.1c.5-.8 1.3-1.3 2.4-1.3 2 0 3 1.3 3 3.5V17h-3v-3.3c0-1.1-.4-1.7-1.3-1.7s-1.4.7-1.4 1.8V17z" />
-    </svg>
-  );
 }
 
 function InternshipForm() {
@@ -120,34 +63,41 @@ function InternshipForm() {
     message: "",
   };
   const [form, setForm] = useState(empty);
-  const [status, setStatus] = useState(null);
-  const update = (key) => (event) => {
+  const [status, setStatus] = useState({ kind: "idle", text: "" });
+  const update = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
-    setStatus(null);
-  };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    setStatus({
-      kind: "warning",
-      text: "This application has not been sent. Review the draft in your email app and press Send.",
-      href: emailDraft("Internship application", {
-        Name: form.name,
-        Email: form.email,
-        Phone: form.phone,
-        "Area of interest": form.discipline,
-        Portfolio: form.portfolio,
-        Availability: form.availability,
-        Message: form.message,
-      }),
-    });
+    setStatus({ kind: "busy", text: "" });
+    try {
+      const response = await fetch("/api/internships", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setStatus({ kind: "error", text: result.error || "We couldn't save your application. Please try again." });
+        return;
+      }
+      setForm(empty);
+      setStatus({
+        kind: result.email_status === "sent" ? "ok" : "warning",
+        text: result.email_status === "sent"
+          ? "Thank you. Your internship application has been submitted."
+          : "Your application was received, and will be reviewed by the studio.",
+      });
+    } catch {
+      setStatus({ kind: "error", text: "We couldn't reach the studio. Please try again shortly." });
+    }
   };
 
   return (
     <form className="internship-form" onSubmit={submit}>
       <label>
         Your name
-        <input autoComplete="name" maxLength={80} value={form.name} onChange={update("name")} required />
+        <input autoComplete="name" value={form.name} onChange={update("name")} required />
       </label>
       <label>
         Email address
@@ -182,14 +132,10 @@ function InternshipForm() {
         <textarea rows={5} maxLength={1000} value={form.message} onChange={update("message")} required />
       </label>
       <div className="internship-submit internship-full">
-        <button className="button button-dark" type="submit">
-          Prepare application email <Arrow />
+        <button className="button button-dark" type="submit" disabled={status.kind === "busy"}>
+          {status.kind === "busy" ? "Submitting…" : "Submit application"} <Arrow />
         </button>
-        {status && (
-          <p className={`form-status ${status.kind}`} role="status">
-            {status.text} <a className="text-link" href={status.href}>Open email app <Arrow /></a>
-          </p>
-        )}
+        {status.text && <p className={`form-status ${status.kind}`} role="status">{status.text}</p>}
       </div>
     </form>
   );
@@ -225,12 +171,12 @@ function ServiceMenu({ onNavigate, current = false }) {
   );
 }
 
-function Enquiry({ services, initialService = "", muralBooking = true }) {
+function Enquiry({ services }) {
   const empty = {
     name: "",
     email: "",
     phone: "",
-    service: initialService,
+    service: "",
     wallWidth: "",
     wallHeight: "",
     projectLocation: "",
@@ -238,62 +184,61 @@ function Enquiry({ services, initialService = "", muralBooking = true }) {
     message: "",
   };
   const [form, setForm] = useState(empty);
-  const [status, setStatus] = useState(null);
-  const isMural = muralBooking && form.service === "Wall murals";
+  const [status, setStatus] = useState({ kind: "idle", text: "" });
+  const isMural = form.service === "Wall murals";
   const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 10);
-  const update = (key) => (event) => {
+  const update = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
-    setStatus(null);
-  };
 
-  const send = (event) => {
+  const send = async (event) => {
     event.preventDefault();
-    const fields = {
-      Name: form.name,
-      Email: form.email,
-      Phone: form.phone,
-      Service: form.service || "Not specified",
-      ...(isMural && {
-        "Wall width (ft)": form.wallWidth,
-        "Wall height (ft)": form.wallHeight,
-        "Project area": form.projectLocation,
-        "Preferred consultation date": form.preferredDate,
-      }),
-      Message: form.message,
-    };
-    setStatus({
-      kind: "warning",
-      text: "This enquiry has not been sent. Review the draft in your email app and press Send.",
-      href: emailDraft(
-        isMural ? "Mural quote request" : "Website enquiry",
-        fields
-      ),
-    });
+    setStatus({ kind: "busy", text: "" });
+    try {
+      const response = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setStatus({ kind: "error", text: result.error || "We couldn't send your enquiry. Please try again." });
+        return;
+      }
+      setForm(empty);
+      const emailNotice = result.email_status === "sent"
+        ? ""
+        : result.email_status === "failed"
+          ? " The request was saved, but the studio email notification failed."
+          : " Studio email notifications are not configured yet.";
+      setStatus({
+        kind: result.email_status === "sent" ? "ok" : "warning",
+        text: isMural
+          ? `Mural request received. The studio will contact you to confirm your consultation date.${emailNotice}`
+          : `Thank you. Your enquiry has been received.${emailNotice}`,
+      });
+    } catch {
+      setStatus({ kind: "error", text: "We couldn't reach the studio. Please try again shortly." });
+    }
   };
 
   return (
     <form className="enquiry-form" onSubmit={send}>
-      {muralBooking && (
-        <div className="mural-booking-intro">
-          <strong>Order a custom wall mural</strong>
-          <p>Request a custom quote and preferred consultation date for your space.</p>
-          <button
-            className="mural-booking-start"
-            type="button"
-            onClick={() => {
-              setForm((current) => ({ ...current, service: "Wall murals" }));
-              setStatus(null);
-            }}
-          >
-            Start Wall mural Booking <Arrow />
-          </button>
-        </div>
-      )}
+      <div className="mural-booking-intro">
+        <strong>Order a custom wall mural</strong>
+        <p>Request a custom quote and preferred consultation date for your space.</p>
+        <button
+          className="mural-booking-start"
+          type="button"
+          onClick={() => setForm((current) => ({ ...current, service: "Wall murals" }))}
+        >
+          Start Wall mural Booking <Arrow />
+        </button>
+      </div>
       <label>
         Your name
-        <input autoComplete="name" maxLength={80} value={form.name} onChange={update("name")} required />
+        <input autoComplete="name" value={form.name} onChange={update("name")} required />
       </label>
       <label>
         Email address
@@ -307,11 +252,9 @@ function Enquiry({ services, initialService = "", muralBooking = true }) {
         I’m interested in
         <select value={form.service} onChange={update("service")}>
           <option value="">Choose a service</option>
-          {services.map((service) => {
-            const title = typeof service === "string" ? service : service.title;
-            const id = typeof service === "string" ? service : service.id;
-            return <option key={id} value={title}>{title}</option>;
-          })}
+          {services.map((service) => (
+            <option key={service.id} value={service.title}>{service.title}</option>
+          ))}
         </select>
       </label>
       {isMural && (
@@ -368,16 +311,18 @@ function Enquiry({ services, initialService = "", muralBooking = true }) {
       )}
       <label className="form-message">
         Tell us a little about your space
-        <textarea rows={4} maxLength={1000} value={form.message} onChange={update("message")} required />
+        <textarea rows={4} value={form.message} onChange={update("message")} required />
       </label>
       <div className="form-submit">
-        <button className="button button-dark" type="submit">
-          {isMural ? "Prepare mural enquiry email" : "Prepare enquiry email"} <Arrow />
+        <button className="button button-dark" type="submit" disabled={status.kind === "busy"}>
+          {status.kind === "busy"
+            ? "Sending…"
+            : isMural
+              ? "Request mural quote & booking"
+              : "Send an enquiry"} <Arrow />
         </button>
-        {status && (
-          <p className={`form-status ${status.kind}`} role="status">
-            {status.text} <a className="text-link" href={status.href}>Open email app <Arrow /></a>
-          </p>
+        {status.text && (
+          <p className={`form-status ${status.kind}`} role="status">{status.text}</p>
         )}
       </div>
     </form>
@@ -461,15 +406,14 @@ function ServicesPage({ site, menuOpen, setMenuOpen }) {
           <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/our-process" onClick={closeMenu}>Our process</a>
           <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
         <section className="services-hero" aria-labelledby="services-title">
-          <img src={IMAGE("modern-floral-wall-mural.jpg")} alt="Modern floral line art wall mural" fetchpriority="high" />
+          <img src={IMAGE("mural-in-progress.jpg")} alt="Artist hand-painting a custom mural" fetchpriority="high" />
           <div className="services-hero-shade" />
           <div className="services-hero-copy">
             <p className="eyebrow">Our services</p>
@@ -545,11 +489,7 @@ function ServicesPage({ site, menuOpen, setMenuOpen }) {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -570,7 +510,7 @@ function ServicesPage({ site, menuOpen, setMenuOpen }) {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
@@ -618,15 +558,14 @@ function WorkPage({ menuOpen, setMenuOpen, activeProject, setActiveProject }) {
           <a href="/our-work" onClick={closeMenu} aria-current="page">Our work</a>
           <a href="/our-process" onClick={closeMenu}>Our process</a>
           <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
         <section className="work-hero" aria-labelledby="work-title">
-          <img src={IMAGE("botanical-bedroom-mural.jpg")} alt="Finished botanical mural in a bedroom" fetchpriority="high" />
+          <img src={IMAGE("public-mural-installation.jpg")} alt="Large-scale mural installation" fetchpriority="high" />
           <div className="work-hero-shade" />
           <div className="work-hero-copy">
             <p className="eyebrow">Selected projects</p>
@@ -675,11 +614,7 @@ function WorkPage({ menuOpen, setMenuOpen, activeProject, setActiveProject }) {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -700,7 +635,7 @@ function WorkPage({ menuOpen, setMenuOpen, activeProject, setActiveProject }) {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
@@ -755,10 +690,9 @@ function ProcessPage({ menuOpen, setMenuOpen }) {
           <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/our-process" onClick={closeMenu} aria-current="page">Our process</a>
           <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
@@ -819,11 +753,7 @@ function ProcessPage({ menuOpen, setMenuOpen }) {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -843,7 +773,7 @@ function ProcessPage({ menuOpen, setMenuOpen }) {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
@@ -891,15 +821,14 @@ function InternshipPage({ menuOpen, setMenuOpen }) {
           <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/our-process" onClick={closeMenu}>Our process</a>
           <a href="/internship" onClick={closeMenu} aria-current="page">Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
         <section className="internship-hero" aria-labelledby="internship-title">
-          <img src={IMAGE("mandala-wall-mural-internship.jpg")} alt="Artist painting a large floral mandala wall mural" fetchpriority="high" />
+          <img src={IMAGE("mural-in-progress.jpg")} alt="Artist creating a mural by hand" fetchpriority="high" />
           <div className="internship-hero-shade" />
           <div className="internship-hero-copy">
             <p className="eyebrow">Intern at Artem Clava</p>
@@ -934,11 +863,7 @@ function InternshipPage({ menuOpen, setMenuOpen }) {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -958,109 +883,7 @@ function InternshipPage({ menuOpen, setMenuOpen }) {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
-            <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
-            <a href="tel:+916383283731">+91 6383283731</a>
-          </div>
-          <div className="footer-note">
-            <span className="footer-star" aria-hidden="true">✳</span>
-            <p>Creative spaces.<br /><em>Happier lives.</em></p>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Artem Clava India. All rights reserved.</span>
-          <a href="#main-content">Back to top ↑</a>
-        </div>
-      </footer>
-    </>
-  );
-}
-
-function OrderPage({ site, menuOpen, setMenuOpen }) {
-  const closeMenu = () => setMenuOpen(false);
-
-  useEffect(() => {
-    document.title = "Book Order | Artem Clava";
-  }, []);
-
-  return (
-    <>
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="site-header">
-        <a className="brand" href="/" aria-label="Artem Clava home">
-          <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
-        </a>
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="order-navigation"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span>{menuOpen ? "Close" : "Menu"}</span>
-          <span className={`menu-icon ${menuOpen ? "is-open" : ""}`} aria-hidden="true"><i /><i /></span>
-        </button>
-        <nav className={`primary-navigation ${menuOpen ? "is-open" : ""}`} id="order-navigation" aria-label="Main navigation">
-          <a href="/" onClick={closeMenu}>Home</a>
-          <ServiceMenu onNavigate={closeMenu} />
-          <a href="/our-work" onClick={closeMenu}>Our work</a>
-          <a href="/our-process" onClick={closeMenu}>Our process</a>
-          <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu} aria-current="page">Book order</a>
-          <a href="/contact" onClick={closeMenu}>Contact</a>
-        </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
-      </header>
-
-      <main id="main-content">
-        <section className="contact-section" id="contact">
-          <div className="contact-intro">
-            <p className="eyebrow">Your space, your story</p>
-            <h2>Let’s create<br /><em>something extraordinary.</em></h2>
-            <p>Tell us what you have in mind. We’ll get back to you with ideas, guidance and a thoughtful next step.</p>
-            <a className="contact-whatsapp" href="https://wa.me/916383283731?text=Hi%20Artem%20Clava%2C%20I%20would%20like%20to%20enquire%20about%20a%20project" target="_blank" rel="noreferrer">
-              Prefer a quick chat? <strong>Message us on WhatsApp <Arrow diagonal /></strong>
-            </a>
-          </div>
-          <div className="contact-form-wrap">
-            <Enquiry services={site.services} muralBooking={false} />
-          </div>
-        </section>
-      </main>
-
-      <footer className="site-footer">
-        <div className="footer-main">
-          <div className="footer-about">
-            <a className="brand footer-brand" href="/">
-              <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
-            </a>
-            <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
-          </div>
-          <div className="footer-links">
-            <h3>Explore</h3>
-            <a href="/our-work">Our work</a>
-            <a href="/our-process">Our process</a>
-            <a href="/internship">Internship</a>
-            <a href="/order">Order</a>
-            <a href="/contact">Contact</a>
-          </div>
-          <div className="footer-links footer-services">
-            <h3>Services</h3>
-            <a href="/services#wall-murals">Wall murals</a>
-            <a href="/services#custom-paintings">Custom paintings</a>
-            <a href="/services#3d-relief-artwork">3D relief artwork</a>
-            <a href="/services#grc-sculptures">GRC sculptures</a>
-            <a href="/services#facade-art">Facade art</a>
-            <a href="/services#interior-installations">Interior installations</a>
-          </div>
-          <div className="footer-links">
-            <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
@@ -1108,15 +931,14 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
           <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/our-process" onClick={closeMenu}>Our process</a>
           <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu} aria-current="page">Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
         <section className="contact-hero" aria-labelledby="contact-title">
-          <img src={IMAGE("botanical-wall-art.jpg")} alt="Botanical wall art mural" fetchpriority="high" />
+          <img src={IMAGE("botanical-bedroom-mural.jpg")} alt="Finished bespoke mural in a living space" fetchpriority="high" />
           <div className="contact-hero-shade" />
           <div className="contact-hero-copy">
             <p className="eyebrow">Start a conversation</p>
@@ -1145,7 +967,7 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
               </a>
             </div>
           </div>
-          <div className="contact-page-form"><Enquiry services={site.services} muralBooking={false} /></div>
+          <div className="contact-page-form"><Enquiry services={site.services} /></div>
         </section>
       </main>
 
@@ -1156,11 +978,7 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -1180,7 +998,7 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
@@ -1199,11 +1017,20 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
 }
 
 export default function App() {
+  const [site, setSite] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [activeProject, setActiveProject] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pathname, setPathname] = useState(window.location.pathname);
 
   useEffect(() => {
+    fetch("/api/site")
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load studio details.");
+        return response.json();
+      })
+      .then(setSite)
+      .catch(() => setLoadError("We couldn't load the studio details. Please refresh to try again."));
     const updatePathname = () => setPathname(window.location.pathname);
     window.addEventListener("popstate", updatePathname);
     return () => window.removeEventListener("popstate", updatePathname);
@@ -1220,16 +1047,15 @@ export default function App() {
       document.title = "Contact | Artem Clava";
     } else if (pathname === "/internship" || pathname === "/internship/") {
       document.title = "Internship | Artem Clava";
-    } else if (pathname === "/order" || pathname === "/order/") {
-      document.title = "Book Order | Artem Clava";
     } else {
       document.title = "Artem Clava | Luxury Art for Inspired Living";
     }
   }, [pathname]);
 
   const closeMenu = () => setMenuOpen(false);
-  const site = SITE;
 
+  if (loadError) return <p className="loading error-message" role="alert">{loadError}</p>;
+  if (!site) return <p className="loading">Preparing something beautiful…</p>;
   if (pathname === "/services" || pathname === "/services/") {
     return <ServicesPage site={site} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />;
   }
@@ -1248,9 +1074,6 @@ export default function App() {
   }
   if (pathname === "/internship" || pathname === "/internship/") {
     return <InternshipPage menuOpen={menuOpen} setMenuOpen={setMenuOpen} />;
-  }
-  if (pathname === "/order" || pathname === "/order/") {
-    return <OrderPage site={site} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />;
   }
   if (pathname === "/contact" || pathname === "/contact/") {
     return <ContactPage site={site} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />;
@@ -1279,18 +1102,17 @@ export default function App() {
           <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/our-process" onClick={closeMenu}>Our process</a>
           <a href="/internship" onClick={closeMenu}>Internship</a>
-          <a href="/order" onClick={closeMenu}>Book order</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
-        <a className="header-cta" href="/order">Get a quote <Arrow /></a>
+        <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
       </header>
 
       <main id="main-content">
         <section className="hero" id="home" aria-labelledby="hero-title">
           <img
             className="hero-image"
-            src={IMAGE("tropical-mural.jpg")}
-            alt="Gold mandala mural artwork"
+            src={IMAGE("botanical-bedroom-mural.jpg")}
+            alt="Bedroom with a hand-painted botanical mural across the wall"
             fetchpriority="high"
           />
           <div className="hero-shade" />
@@ -1395,6 +1217,17 @@ export default function App() {
           </div>
         </section>
 
+        <section className="contact-section" id="contact">
+          <div className="contact-intro">
+            <p className="eyebrow">Your space, your story</p>
+            <h2>Let’s create<br /><em>something extraordinary.</em></h2>
+            <p>Tell us what you have in mind. We’ll get back to you with ideas, guidance and a thoughtful next step.</p>
+            <a className="contact-whatsapp" href="https://wa.me/916383283731?text=Hi%20Artem%20Clava%2C%20I%20would%20like%20to%20enquire%20about%20a%20project" target="_blank" rel="noreferrer">
+              Prefer a quick chat? <strong>Message us on WhatsApp <Arrow diagonal /></strong>
+            </a>
+          </div>
+          <div className="contact-form-wrap"><Enquiry services={site.services} /></div>
+        </section>
       </main>
 
       <footer className="site-footer">
@@ -1404,11 +1237,7 @@ export default function App() {
               <img className="brand-logo" src="/logo.jpeg" alt="Artem Clava — Luxury Wall Art" />
             </a>
             <p>Where creativity meets considered living. Handcrafted art and installations for spaces across India.</p>
-            <div className="footer-socials">
-              <a className="footer-social" href="https://www.instagram.com/artemclava.india" target="_blank" rel="noreferrer"><SocialIcon platform="instagram" />Instagram <Arrow diagonal /></a>
-              <a className="footer-social" href="https://in.pinterest.com/artemclava/" target="_blank" rel="noreferrer"><SocialIcon platform="pinterest" />Pinterest <Arrow diagonal /></a>
-              <a className="footer-social" href="https://www.linkedin.com/company/artem-calva/" target="_blank" rel="noreferrer"><SocialIcon platform="linkedin" />LinkedIn <Arrow diagonal /></a>
-            </div>
+            <a className="footer-social" href="https://www.instagram.com/artemclava/" target="_blank" rel="noreferrer">Follow along on Instagram <Arrow diagonal /></a>
           </div>
           <div className="footer-links">
             <h3>Explore</h3>
@@ -1428,7 +1257,7 @@ export default function App() {
           </div>
           <div className="footer-links">
             <h3>Find us</h3>
-            <span>Porur, Chennai, Tamil Nadu</span>
+            <span>Chennai, India</span>
             <a href="mailto:artemclava0106@gmail.com">artemclava0106@gmail.com</a>
             <a href="tel:+916383283731">+91 6383283731</a>
           </div>
