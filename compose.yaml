@@ -4,6 +4,7 @@ services:
       context: ./backend
     environment:
       ENQUIRIES_FILE: /data/enquiries.json
+      INTERNSHIPS_FILE: /data/internships.json
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
