@@ -1,21 +1,22 @@
 services:
-  api:
+  frontend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: Dockerfile
     environment:
       ENQUIRIES_FILE: /data/enquiries.json
       INTERNSHIPS_FILE: /data/internships.json
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-true}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       ENQUIRY_RECIPIENT: ${ENQUIRY_RECIPIENT:-}
       MURAL_BOOKING_RECIPIENT: ${MURAL_BOOKING_RECIPIENT:-}
-      SMTP_USE_SSL: ${SMTP_USE_SSL:-true}
-      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
-    expose:
-      - "5000"
+    ports:
+      - "${WEB_PORT:-8080}:5000"
     volumes:
       - enquiries:/data
     restart: unless-stopped
@@ -24,56 +25,10 @@ services:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/site')"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/site', timeout=3)"
       interval: 30s
       timeout: 5s
       retries: 3
-
-  frontend:
-    build:
-      context: ./frontend
-    depends_on:
-      api:
-        condition: service_healthy
-    ports:
-      - "${WEB_PORT:-8080}:80"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
-  mailserver:
-    profiles:
-      - mail
-    image: ghcr.io/docker-mailserver/docker-mailserver:17
-    hostname: ${MAIL_HOSTNAME:-mail.example.com}
-    environment:
-      PERMIT_DOCKER: "none"
-      SPOOF_PROTECTION: "1"
-      POSTMASTER_ADDRESS: ${SMTP_USERNAME:-postmaster@example.com}
-      SSL_TYPE: letsencrypt
-      ENABLE_IMAP: "0"
-      ENABLE_POP3: "0"
-      ENABLE_CLAMAV: "0"
-      ENABLE_FAIL2BAN: "1"
-      POSTFIX_INET_PROTOCOLS: ipv4
-    cap_add:
-      - NET_ADMIN
-    ports:
-      - "465:465"
-    volumes:
-      - ./docker-data/dms/mail-data:/var/mail/
-      - ./docker-data/dms/mail-state:/var/mail-state/
-      - ./docker-data/dms/mail-logs:/var/log/mail/
-      - ./docker-data/dms/config:/tmp/docker-mailserver/
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-    restart: unless-stopped
-    networks:
-      default:
-        aliases:
-          - ${MAIL_HOSTNAME:-mail.example.com}
 
 volumes:
   enquiries:

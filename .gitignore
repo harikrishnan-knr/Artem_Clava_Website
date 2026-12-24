@@ -1,6 +1,9 @@
 .env
 docker-data/
-frontend/node_modules/
-frontend/dist/
+node_modules/
+dist/
+.venv/
+__pycache__/
+api/*.json
 backup
 backup.tar.gz
