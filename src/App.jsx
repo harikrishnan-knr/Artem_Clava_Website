@@ -206,7 +206,6 @@ function ServicesPage({ site, menuOpen, setMenuOpen }) {
         <nav className={`primary-navigation ${menuOpen ? "is-open" : ""}`} id="services-navigation" aria-label="Main navigation">
           <a href="/" onClick={closeMenu}>Home</a>
           <a href="/services#interior-design" onClick={closeMenu} aria-current="page">Interior design</a>
-          <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
         <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
@@ -344,7 +343,6 @@ function WorkPage({ menuOpen, setMenuOpen, activeProject, setActiveProject }) {
         <nav className={`primary-navigation ${menuOpen ? "is-open" : ""}`} id="work-navigation" aria-label="Main navigation">
           <a href="/" onClick={closeMenu}>Home</a>
           <a href="/services#interior-design" onClick={closeMenu}>Interior design</a>
-          <a href="/our-work" onClick={closeMenu} aria-current="page">Our work</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
         <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
@@ -461,7 +459,6 @@ function ContactPage({ site, menuOpen, setMenuOpen }) {
         <nav className={`primary-navigation ${menuOpen ? "is-open" : ""}`} id="contact-navigation" aria-label="Main navigation">
           <a href="/" onClick={closeMenu}>Home</a>
           <a href="/services#interior-design" onClick={closeMenu}>Interior design</a>
-          <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/contact" onClick={closeMenu} aria-current="page">Contact</a>
         </nav>
         <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
@@ -613,7 +610,6 @@ export default function App() {
         <nav className={`primary-navigation ${menuOpen ? "is-open" : ""}`} id="primary-navigation" aria-label="Main navigation">
           <a href="#home" onClick={closeMenu}>Home</a>
           <a href="/services#interior-design" onClick={closeMenu}>Interior design</a>
-          <a href="/our-work" onClick={closeMenu}>Our work</a>
           <a href="/contact" onClick={closeMenu}>Contact</a>
         </nav>
         <a className="header-cta" href="/contact">Get a quote <Arrow /></a>
